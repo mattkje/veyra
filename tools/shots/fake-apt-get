@@ -1,0 +1,15 @@
+#!/bin/sh
+# Stands in for apt-get in the simulator: prints what apt 0.7 prints.
+case $* in
+  update) for u in "http://192.168.1.10:8098 ./ Packages [612B]" "http://mirrors.kodi.tv ./ Packages"; do echo "Get:1 $u"; sleep 0.3; done
+          echo "Fetched 612B in 1s (480B/s)"; echo "Reading package lists... Done" ;;
+  -s\ *) echo "Remv $3 [0.1]" ;;
+  *install*) pkg=$4
+          echo "Reading package lists... Done"; echo "Building dependency tree"; echo "Reading state information... Done"
+          echo "The following packages will be upgraded:"; echo "  $pkg"; sleep 0.6
+          echo "Get:1 http://192.168.1.10:8098 ./ $pkg 0.2 [99.2kB]"; echo "Fetched 99.2kB in 0s (412kB/s)"; sleep 0.6
+          echo "(Reading database ... 6943 files and directories currently installed.)"
+          echo "Preparing to unpack .../${pkg}_0.2_iphoneos-arm.deb ..."; echo "Unpacking $pkg (0.2) over (0.1) ..."; sleep 0.6
+          echo "Setting up $pkg (0.2) ..." ;;
+  *remove*) echo "Removing $4 ..." ;;
+esac

@@ -1,0 +1,21 @@
+Package: org.xbmc.kodi-atv2
+Name: Kodi
+Version: 14.2-0
+Architecture: iphoneos-arm
+Section: Multimedia
+Priority: extra
+Maintainer: Team Kodi
+Size: 61448192
+Description: Kodi media center for the Apple TV 2
+ Kodi plays video, music and pictures from local and network storage.
+
+Package: org.xbmc.kodi-seatbeltunlock
+Name: Kodi Seatbelt Unlock
+Version: 1.0-5
+Architecture: iphoneos-arm
+Section: Tweaks
+Priority: extra
+Maintainer: Team Kodi
+Size: 8120
+Description: Lets Kodi reach files outside its sandbox
+ Needed by Kodi on newer Apple TV software.

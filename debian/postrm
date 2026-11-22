@@ -1,0 +1,12 @@
+#!/bin/sh
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+  rm -f /Applications/AppleTV.app/Appliances/Veyra.frappliance
+  rm -f /var/mobile/Library/Caches/AppleTV/MainMenu/com.apple.frontrow.appliance.veyra@*.png
+  [ -n "$VEYRA" ] || killall -9 AppleTV 2>/dev/null
+fi
+# Sources added in Veyra stay configured unless purged.
+if [ "$1" = purge ]; then
+  rm -rf /var/mobile/Library/Veyra
+  rm -f /etc/apt/sources.list.d/veyra.list
+fi
+exit 0

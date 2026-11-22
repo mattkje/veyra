@@ -1,0 +1,41 @@
+Package: beigelist
+Status: install ok installed
+Section: System
+Version: 2.2.6-30
+Description: Loads third-party appliances on the Apple TV
+ Lets apps like Kodi appear on the main menu.
+
+Package: coreutils
+Status: install ok installed
+Priority: standard
+Section: Utilities
+Version: 8.12-13
+Description: core set of Unix shell utilities
+
+Package: io.github.mattkje.jellyfin
+Status: install ok installed
+Name: Jellyfin
+Section: Multimedia
+Author: mattkje
+Version: 0.1
+Description: Unofficial Jellyfin client for the jailbroken Apple TV 3
+ Browse and play a Jellyfin library from the Apple TV main menu.
+
+Package: io.github.mattkje.veyra
+Status: install ok installed
+Name: Veyra
+Section: Packaging
+Author: mattkje
+Version: 0.1
+Description: Package installer for the jailbroken Apple TV 3
+ Browse, install, update and remove Apple TV packages.
+
+Package: org.xbmc.kodi-atv2
+Status: install ok installed
+Name: Kodi
+Section: Multimedia
+Priority: extra
+Maintainer: Team Kodi
+Version: 14.2-0
+Description: Kodi media center for the Apple TV 2
+ Kodi plays video, music and pictures from local and network storage.

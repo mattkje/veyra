@@ -1,0 +1,35 @@
+#!/bin/sh
+APP=/Applications/Veyra.frappliance
+
+# beigelist loads appliances from AppleTV.app/Appliances, but a real folder
+# there crashes it; a link to the bundle (as Kodi's) works.
+LINK=/Applications/AppleTV.app/Appliances/Veyra.frappliance
+if [ -d "$LINK" ] && [ ! -L "$LINK" ]; then
+  echo "Veyra: $LINK is a folder, not a link; remove it and reinstall." >&2
+else
+  ln -sfn "$APP" "$LINK"
+fi
+
+# The main menu draws icons from its own cache, <bundle id>@720/@1080.png.
+CACHE=/var/mobile/Library/Caches/AppleTV/MainMenu
+mkdir -p "$CACHE"
+for r in 720 1080; do
+  f=com.apple.frontrow.appliance.veyra@$r.png
+  rm -f "$CACHE/$f"
+  cp "$APP/menu/$f" "$CACHE/$f"
+  chown mobile:mobile "$CACHE/$f"
+done
+
+# The helper's queue: Veyra (inside AppleTV.app) writes requests here, and
+# launchd starts veyra-helper as root when one arrives.
+mkdir -p /var/mobile/Library/Veyra/queue
+chown -R mobile:mobile /var/mobile/Library/Veyra
+touch /etc/apt/sources.list.d/veyra.list
+PLIST=/Library/LaunchDaemons/io.github.mattkje.veyra.helper.plist
+launchctl unload "$PLIST" 2>/dev/null
+launchctl load "$PLIST"
+
+# Restart the main menu so it picks up the new build (launchd relaunches it).
+# Not when Veyra updates itself: it offers the restart when the task is done.
+[ -n "$VEYRA" ] || killall -9 AppleTV 2>/dev/null
+exit 0

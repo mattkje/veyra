@@ -1,0 +1,24 @@
+Package: io.github.mattkje.jellyfin
+Name: Jellyfin
+Version: 0.2
+Architecture: iphoneos-arm
+Section: Multimedia
+Author: mattkje
+Installed-Size: 232
+Size: 99214
+Description: Unofficial Jellyfin client for the jailbroken Apple TV 3
+ Browse and play a Jellyfin library from the Apple TV main menu.
+ .
+ Signs in with Quick Connect, resumes where you left off, and transcodes
+ anything the Apple TV can't play on its own.
+
+Package: io.github.mattkje.veyra
+Name: Veyra
+Version: 0.1
+Architecture: iphoneos-arm
+Section: Packaging
+Author: mattkje
+Size: 41210
+Description: Package installer for the jailbroken Apple TV 3
+ Browse, install, update and remove Apple TV packages from apt repos, and
+ manage the repos, from the main menu.

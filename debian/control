@@ -1,0 +1,11 @@
+Package: io.github.mattkje.veyra
+Name: Veyra
+Architecture: iphoneos-arm
+Depends: firmware (>= 8.4), beigelist, mobilesubstrate, apt7
+Section: Packaging
+Maintainer: mattkje
+Author: mattkje
+Homepage: https://github.com/mattkje/veyra
+Description: Package installer for the jailbroken Apple TV 3
+ Browse, install, update and remove Apple TV packages from apt repos, and
+ manage the repos, from the main menu.
