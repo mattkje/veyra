@@ -58,15 +58,18 @@ python3 tools/package.py index /path/to/repo     # Packages, Packages.gz, Packag
 
 ## Installing
 
-The first install is over SSH (root password `alpine` unless you changed it),
-with your repo added:
+Veyra and its sister packages ([Jellyfin](https://github.com/mattkje/jellyfin-appletv3),
+Canvas) are in a public repo: **`http://repo.mattikjellstadli.com/`**
+(plain `http://` on purpose: the Apple TV can't use modern HTTPS).
+
+The first install is over SSH (root password `alpine` unless you changed it):
 
 ```sh
-echo 'deb http://myserver:8098/ ./' > /etc/apt/sources.list.d/veyra.list
+echo 'deb http://repo.mattikjellstadli.com/ ./' > /etc/apt/sources.list.d/veyra.list
 apt-get update && apt-get install io.github.mattkje.veyra
 ```
 
-After that Veyra updates itself.
+After that Veyra updates itself, and the rest installs from Veyra's Available tab.
 
 ## Building
 
