@@ -17,6 +17,9 @@
 @property (nonatomic, copy) NSString *details;          // the rest
 @property (nonatomic, copy) NSString *author;
 @property (nonatomic, copy) NSString *sourceName;       // where the newest version comes from
+@property (nonatomic, copy) NSString *iconURL;          // Icon:, nil when none
+@property (nonatomic, copy) NSString *depictionURL;     // SileoDepiction: (JSON), nil when none
+@property (nonatomic, copy) NSString *depends;          // Depends:
 @property (nonatomic, assign) long long downloadSize;   // bytes; 0 when unknown
 @property (nonatomic, assign) long long installedSize;  // KiB
 @property (nonatomic, readonly) BOOL installed;
@@ -30,6 +33,7 @@
 @property (nonatomic, assign) BOOL forIPhone;           // hidden from the listings
 @property (nonatomic, assign) NSInteger packageCount;   // 0: not fetched yet (or empty)
 @property (nonatomic, readonly) NSString *displayName;  // host and path
+@property (nonatomic, readonly) NSString *iconURL;      // the repo's CydiaIcon.png
 @end
 
 @interface VYCatalog : NSObject

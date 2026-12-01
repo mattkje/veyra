@@ -1,4 +1,5 @@
 #import "VYUI.h"
+#import "VYImages.h"
 
 CGFloat vy_scale = 1;
 
@@ -38,12 +39,72 @@ NSString *VYSizeString(long long bytes) {
 - (BOOL)handlesMenu { return NO; }
 @end
 
+// ---- icons --------------------------------------------------------------------------------
+
+@implementation VYIconView {
+    UILabel *_letter;
+    NSString *_url;
+}
+
+- (instancetype)initWithFrame:(CGRect)frame {
+    if ((self = [super initWithFrame:frame])) {
+        self.layer.cornerRadius = frame.size.width * 0.22;
+        _letter = VYLabel(10, YES, [UIColor whiteColor]);
+        _letter.font = [VYFont(10, YES) fontWithSize:frame.size.height * 0.46];
+        _letter.textAlignment = NSTextAlignmentCenter;
+        _letter.frame = self.bounds;
+        [self addSubview:_letter];
+    }
+    return self;
+}
+
+// Calm colours that read on the dark background, one per name.
+static UIColor *vy_tile_color(NSString *name) {
+    static const unsigned palette[] = {0x5B6CF0, 0x8B5CF6, 0xD9467A, 0xE07A3C, 0x2FA36B, 0x1E9BB8, 0x6E7D91, 0xB0518F};
+    unsigned h = 0;
+    for (NSUInteger i = 0; i < name.length; i++) h = h * 31 + [name characterAtIndex:i];
+    unsigned c = palette[h % (sizeof palette / sizeof *palette)];
+    return [UIColor colorWithRed:(c >> 16) / 255.0 green:((c >> 8) & 255) / 255.0 blue:(c & 255) / 255.0 alpha:1];
+}
+
+- (void)showTile:(NSString *)name text:(NSString *)text {
+    self.layer.contents = nil;
+    self.layer.backgroundColor = (self.tileColor ?: vy_tile_color(name ?: @"")).CGColor;
+    _letter.text = text;
+    _letter.hidden = NO;
+}
+
+- (void)setName:(NSString *)name glyph:(NSString *)glyph {
+    _url = nil;
+    [self showTile:name text:glyph];
+}
+
+- (void)setName:(NSString *)name url:(NSString *)url {
+    _url = [url copy];
+    NSString *first = name.length ? [[name substringToIndex:[name rangeOfComposedCharacterSequenceAtIndex:0].length] uppercaseString] : @"";
+    [self showTile:name text:first];
+    if (!url.length) return;
+    __weak VYIconView *w = self;
+    CGSize size = self.bounds.size;
+    VYLoadImage(url, size, VYImageFill, self.layer.cornerRadius, ^(UIImage *img) {
+        VYIconView *me = w;
+        if (!img || !me || ![me->_url isEqualToString:url]) return;
+        // A pre-rounded bitmap: no corner masking for Core Animation to do.
+        me.layer.contents = (id)img.CGImage;
+        me.layer.backgroundColor = [UIColor clearColor].CGColor;
+        me->_letter.hidden = YES;
+    });
+}
+@end
+
 // ---- list ---------------------------------------------------------------------------------
 
-#define ROW_H VYS(68)
+#define ROW_H (self.showsIcons ? VYS(78) : VYS(68))
+#define ICON_SIDE VYS(54)
 
 @implementation VYList {
-    UIView *_content, *_focus;
+    UIView *_content, *_focus, *_track, *_thumb;
+    CAGradientLayer *_fade;
     NSMutableArray *_rows;
     UILabel *_empty;
 }
@@ -63,20 +124,45 @@ NSString *VYSizeString(long long bytes) {
         _empty.frame = CGRectMake(VYS(24), VYS(20), frame.size.width - VYS(48), VYS(80));
         _empty.numberOfLines = 3;
         [self addSubview:_empty];
+        // A thin scroll bar on the right edge, shown when the list is longer than the screen.
+        _track = [[UIView alloc] initWithFrame:CGRectMake(frame.size.width - VYS(4), VYS(4), VYS(4), frame.size.height - VYS(8))];
+        _track.backgroundColor = [UIColor colorWithWhite:1 alpha:0.08];
+        _track.layer.cornerRadius = VYS(2);
+        [self addSubview:_track];
+        _thumb = [[UIView alloc] initWithFrame:CGRectZero];
+        _thumb.backgroundColor = [UIColor colorWithWhite:1 alpha:0.4];
+        _thumb.layer.cornerRadius = VYS(2);
+        [_track addSubview:_thumb];
+        // Rows running off the bottom fade out instead of being cut.
+        _fade = [CAGradientLayer layer];
+        _fade.frame = CGRectMake(0, frame.size.height - VYS(36), frame.size.width - VYS(14), VYS(36));
+        _fade.colors = @[(id)[VYColorBackground() colorWithAlphaComponent:0].CGColor, (id)VYColorBackground().CGColor];
+        _fade.hidden = YES;
+        [self.layer addSublayer:_fade];
     }
     return self;
 }
 
 - (UIView *)rowFor:(NSDictionary *)item at:(NSUInteger)i {
-    CGFloat W = self.bounds.size.width;
+    CGFloat W = self.bounds.size.width - VYS(14);     // room for the scroll bar
     UIView *row = [[UIView alloc] initWithFrame:CGRectMake(0, i * ROW_H, W, ROW_H - VYS(6))];
+    CGFloat x = VYS(24), ty = VYS(8);
+    if (self.showsIcons) {
+        VYIconView *icon = [[VYIconView alloc] initWithFrame:CGRectMake(VYS(12), (ROW_H - VYS(6) - ICON_SIDE) / 2, ICON_SIDE, ICON_SIDE)];
+        if (item[@"tint"]) icon.tileColor = item[@"tint"];
+        if (item[@"glyph"]) [icon setName:item[@"title"] glyph:item[@"glyph"]];
+        else [icon setName:item[@"title"] url:item[@"icon"]];
+        [row addSubview:icon];
+        x = VYS(12) + ICON_SIDE + VYS(18);
+        ty = VYS(12);
+    }
     UILabel *t = VYLabel(21, YES, VYColorText());
-    t.frame = CGRectMake(VYS(24), VYS(8), W * 0.68, VYS(28));
+    t.frame = CGRectMake(x, ty, W * 0.68 - x + VYS(24), VYS(28));
     t.text = item[@"title"];
     t.tag = 1;
     [row addSubview:t];
     UILabel *s = VYLabel(15, NO, VYColorDim());
-    s.frame = CGRectMake(VYS(24), VYS(36), W * 0.68, VYS(20));
+    s.frame = CGRectMake(x, ty + VYS(28), W * 0.68 - x + VYS(24), VYS(20));
     s.text = item[@"subtitle"];
     s.tag = 2;
     [row addSubview:s];
@@ -132,7 +218,11 @@ NSString *VYSizeString(long long bytes) {
         self->_content.frame = f;
         BOOL on = self->_active && self->_rows.count;
         self->_focus.hidden = !on;
-        self->_focus.frame = CGRectMake(0, self->_index * ROW_H, self.bounds.size.width, ROW_H - VYS(6));
+        self->_focus.frame = CGRectMake(0, self->_index * ROW_H, self.bounds.size.width - VYS(14), ROW_H - VYS(6));
+        CGFloat th = self->_track.bounds.size.height;
+        self->_track.hidden = total <= H;
+        self->_fade.hidden = total - shift <= H + 1;
+        if (total > H) self->_thumb.frame = CGRectMake(0, th * shift / total, VYS(4), MAX(VYS(24), th * H / total));
         for (NSUInteger i = 0; i < self->_rows.count; i++) {
             BOOL f = on && (NSInteger)i == self->_index;
             UIView *r = self->_rows[i];

@@ -47,6 +47,7 @@
 
         _list = [[VYList alloc] initWithFrame:CGRectMake(VYS(40), VYS(168), W - VYS(80), frame.size.height - VYS(200))];
         _list.active = YES;
+        _list.showsIcons = YES;
         [self addSubview:_list];
         [self reload];
     }
@@ -111,6 +112,7 @@ static NSDictionary *vy_row(VYPackage *p, NSString *tab) {
     }
     NSMutableDictionary *d = [@{@"title": p.name ?: p.ident, @"subtitle": subtitle, @"detail": detail ?: @"", @"package": p} mutableCopy];
     if (color) d[@"detailColor"] = color;
+    if (p.iconURL) d[@"icon"] = p.iconURL;
     return d;
 }
 
@@ -118,18 +120,26 @@ static NSDictionary *vy_row(VYPackage *p, NSString *tab) {
     NSString *t = _tabs[_tab];
     NSMutableArray *rows = [NSMutableArray array];
     if ([t isEqualToString:@"sources"]) {
-        [rows addObject:@{@"title": @"Add Source…", @"subtitle": @"A repo on your network, e.g. http://192.168.1.10:8098", @"add": @YES}];
+        [rows addObject:@{@"title": @"Add Source…", @"subtitle": @"A repo on your network, e.g. http://192.168.1.10:8098", @"add": @YES,
+                          @"glyph": @"+", @"tint": VYColorAccent()}];
         for (VYSource *s in _catalog.sources) {
             if (s.forIPhone) continue;
             NSString *count = s.packageCount ? [NSString stringWithFormat:@"%ld package%@", (long)s.packageCount, s.packageCount == 1 ? @"" : @"s"]
                                              : @"Not fetched yet";
             [rows addObject:@{@"title": s.displayName, @"subtitle": s.removable ? s.url : [s.url stringByAppendingString:@"  ·  system"],
-                              @"detail": count, @"source": s}];
+                              @"detail": count, @"source": s, @"icon": s.iconURL}];
         }
         _list.emptyText = nil;
     } else {
         NSArray *pkgs = [t isEqualToString:@"updates"] ? _catalog.updates
                       : [t isEqualToString:@"installed"] ? _catalog.installed : _catalog.available;
+        if ([t isEqualToString:@"updates"] && pkgs.count > 1) {
+            long long size = 0;
+            for (VYPackage *p in pkgs) size += p.downloadSize;
+            [rows addObject:@{@"title": @"Update All", @"glyph": [NSString stringWithFormat:@"%lu", (unsigned long)pkgs.count],
+                              @"tint": VYColorAccent(), @"updateAll": @YES, @"detail": size ? VYSizeString(size) : @"",
+                              @"subtitle": [[pkgs valueForKey:@"name"] componentsJoinedByString:@", "]}];
+        }
         for (VYPackage *p in pkgs) [rows addObject:vy_row(p, t)];
         _list.emptyText = [t isEqualToString:@"available"]
             ? @"Nothing new to install. Add a source in Sources, or press Play/Pause to refresh."
@@ -173,7 +183,11 @@ static NSDictionary *vy_row(VYPackage *p, NSString *tab) {
     }
     NSDictionary *item = _list.focusedItem;
     if (!item) return;
-    if (item[@"package"]) {
+    if (item[@"updateAll"]) {
+        NSArray *ids = [_catalog.updates valueForKey:@"ident"];
+        VYRunTask(self, [@"install " stringByAppendingString:[ids componentsJoinedByString:@" "]],
+                  [NSString stringWithFormat:@"Updating %lu Packages", (unsigned long)ids.count], NO);
+    } else if (item[@"package"]) {
         [self.nav pushScreen:[[VYPackageScreen alloc] initWithFrame:self.bounds package:item[@"package"]]];
     } else if (item[@"add"]) {
         [self.nav pushScreen:[[VYKeyboardScreen alloc] initWithFrame:self.bounds]];

@@ -1,14 +1,20 @@
 #import "VYScreens.h"
 #import "VYTask.h"
+#import "VYPackages.h"
 
-void VYRunTask(VYScreen *from, NSString *request, NSString *title, BOOL replace) {
+void VYRunPackageTask(VYScreen *from, NSString *request, NSString *title, BOOL replace, VYPackage *package) {
     NSString *error;
     VYTask *t = [VYTask submit:request error:&error];
-    VYScreen *next = t ? [[VYTaskScreen alloc] initWithFrame:from.bounds task:t title:title]
-                       : [[VYConfirmScreen alloc] initWithFrame:from.bounds title:@"Couldn't start" message:error
-                                                        buttons:@[@"OK"] handler:nil];
+    VYTaskScreen *ts = t ? [[VYTaskScreen alloc] initWithFrame:from.bounds task:t title:title] : nil;
+    if (package) [ts setIconName:package.name url:package.iconURL];
+    VYScreen *next = ts ?: [[VYConfirmScreen alloc] initWithFrame:from.bounds title:@"Couldn't start" message:error
+                                                         buttons:@[@"OK"] handler:nil];
     if (replace) [from.nav replaceTopWithScreen:next];
     else [from.nav pushScreen:next];
+}
+
+void VYRunTask(VYScreen *from, NSString *request, NSString *title, BOOL replace) {
+    VYRunPackageTask(from, request, title, replace, nil);
 }
 
 // Polls the helper twice a second.  Menu leaves while it runs; the task goes
@@ -16,6 +22,8 @@ void VYRunTask(VYScreen *from, NSString *request, NSString *title, BOOL replace)
 @implementation VYTaskScreen {
     VYTask *_task;
     UILabel *_title, *_state, *_log;
+    UIView *_bar, *_barFill;
+    VYIconView *_icon;
     VYButtonBar *_buttons;
     NSTimer *_timer;
     BOOL _finished, _restart;
@@ -35,7 +43,18 @@ void VYRunTask(VYScreen *from, NSString *request, NSString *title, BOOL replace)
         _state.frame = CGRectMake(VYS(64), VYS(110), W - VYS(128), VYS(26));
         [self addSubview:_state];
 
-        UIView *box = [[UIView alloc] initWithFrame:CGRectMake(VYS(64), VYS(156), W - VYS(128), VYS(400))];
+        // Progress: a segment sliding along while apt runs, full when it's done.
+        _bar = [[UIView alloc] initWithFrame:CGRectMake(VYS(64), VYS(150), W - VYS(128), VYS(6))];
+        _bar.layer.backgroundColor = [UIColor colorWithWhite:1 alpha:0.08].CGColor;
+        _bar.layer.cornerRadius = VYS(3);
+        _bar.clipsToBounds = YES;
+        [self addSubview:_bar];
+        _barFill = [[UIView alloc] initWithFrame:CGRectMake(0, 0, _bar.bounds.size.width * 0.25, VYS(6))];
+        _barFill.layer.backgroundColor = VYColorAccent().CGColor;
+        _barFill.layer.cornerRadius = VYS(3);
+        [_bar addSubview:_barFill];
+
+        UIView *box = [[UIView alloc] initWithFrame:CGRectMake(VYS(64), VYS(176), W - VYS(128), VYS(384))];
         box.backgroundColor = [UIColor colorWithWhite:1 alpha:0.05];
         box.layer.cornerRadius = VYS(14);
         box.clipsToBounds = YES;
@@ -53,11 +72,36 @@ void VYRunTask(VYScreen *from, NSString *request, NSString *title, BOOL replace)
     return self;
 }
 
+- (void)setIconName:(NSString *)name url:(NSString *)url {
+    if (!_icon) {
+        _icon = [[VYIconView alloc] initWithFrame:CGRectMake(VYS(64), VYS(52), VYS(80), VYS(80))];
+        [self addSubview:_icon];
+        CGFloat x = VYS(64 + 80 + 24);
+        for (UIView *v in @[_title, _state]) { CGRect f = v.frame; f.size.width -= x - f.origin.x; f.origin.x = x; v.frame = f; }
+    }
+    [_icon setName:name url:url];
+}
+
+- (void)slide {
+    if (_finished || [_barFill.layer animationForKey:@"slide"]) return;
+    CGFloat w = _bar.bounds.size.width, seg = _barFill.bounds.size.width;
+    CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"position.x"];
+    a.fromValue = @(-seg / 2);
+    a.toValue = @(w + seg / 2);
+    a.duration = 1.4;
+    a.repeatCount = HUGE_VALF;
+    a.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+    [_barFill.layer addAnimation:a forKey:@"slide"];
+}
+
 - (void)screenDidAppear {
     [_timer invalidate];
-    if (!_finished) _timer = [NSTimer scheduledTimerWithTimeInterval:0.5 target:self selector:@selector(tick) userInfo:nil repeats:YES];
+    if (!_finished) {
+        _timer = [NSTimer scheduledTimerWithTimeInterval:0.5 target:self selector:@selector(tick) userInfo:nil repeats:YES];
+        [self slide];
+    }
 }
-- (void)screenWillDisappear { [_timer invalidate]; _timer = nil; }
+- (void)screenWillDisappear { [_timer invalidate]; _timer = nil; [_barFill.layer removeAnimationForKey:@"slide"]; }
 
 // The last lines that fit the box.
 - (void)showLog:(NSString *)log {
@@ -93,6 +137,7 @@ static NSString *vy_failure(int code, NSString *log) {
             break;
         }
         case VYTaskRunning: {
+            _state.textColor = VYColorAccent();     // after a slow start's warning
             int dots = (int)(_task.age * 2) % 4;
             _state.text = [@"Working" stringByPaddingToLength:7 + dots withString:@"." startingAtIndex:0];
             break;
@@ -104,6 +149,9 @@ static NSString *vy_failure(int code, NSString *log) {
             BOOL ok = _task.exitCode == 0;
             _state.textColor = ok ? VYColorAccent() : VYColorDanger();
             _state.text = ok ? @"Done" : vy_failure(_task.exitCode, _task.log);
+            [_barFill.layer removeAnimationForKey:@"slide"];
+            _barFill.layer.backgroundColor = (ok ? VYColorAccent() : VYColorDanger()).CGColor;
+            _barFill.frame = _bar.bounds;
             // A changed app shows up once the main menu restarts.
             _restart = ok && ([_task.request hasPrefix:@"install "] || [_task.request hasPrefix:@"remove "]);
             _buttons.titles = _restart ? @[@"Restart Main Menu", @"Later"] : @[@"OK"];

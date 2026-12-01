@@ -9,7 +9,7 @@ TARGET  := -target armv7-apple-ios8.0 -isysroot $(SDK)
 # pointers, so Thumb code dies with "Illegal instruction" on the device.
 CFLAGS  := $(TARGET) -marm -O2 -Wall -fno-objc-arc -fno-objc-convert-messages-to-runtime-calls -Isrc
 LDFLAGS := $(TARGET) -bundle -framework UIKit -framework Foundation -framework QuartzCore \
-           -framework CoreGraphics -lobjc
+           -framework CoreGraphics -framework ImageIO -framework CFNetwork -lobjc
 BUNDLE  := build/Veyra.frappliance
 # src/*.m: the BackRow glue, manual retain/release.  src/app/*.m: the app, ARC.
 SRCS    := $(wildcard src/*.m)
@@ -119,7 +119,7 @@ $(SIMAPP): tools/shots/main.m $(APPSRCS) $(wildcard src/app/*.h) src/VYRootView.
 	@mkdir -p $@
 	xcrun clang -target arm64-apple-ios15.0-simulator -isysroot $(SIMSDK) -fobjc-arc -O1 -w \
 	  -Isrc -Isrc/app tools/shots/main.m $(APPSRCS) -o $@/Shots \
-	  -framework UIKit -framework Foundation -framework CoreGraphics -framework QuartzCore
+	  -framework UIKit -framework Foundation -framework CoreGraphics -framework QuartzCore -framework ImageIO
 	plutil -create xml1 $@/Info.plist
 	plutil -insert CFBundleIdentifier -string io.github.mattkje.veyra.shots $@/Info.plist
 	plutil -insert CFBundleExecutable -string Shots $@/Info.plist

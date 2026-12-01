@@ -118,6 +118,11 @@ static NSString *vy_list_name(NSString *uri) {
     self.author = [(lt.location != NSNotFound ? [who substringToIndex:lt.location] : who)
                    stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
     self.downloadSize = [f[@"Size"] longLongValue];
+    NSString *icon = f[@"Icon"];
+    if ([icon hasPrefix:@"file://"]) icon = [icon substringFromIndex:7];
+    self.iconURL = icon.length ? icon : nil;
+    self.depictionURL = [f[@"SileoDepiction"] length] ? f[@"SileoDepiction"] : nil;
+    self.depends = f[@"Depends"];
     self.installedSize = [f[@"Installed-Size"] longLongValue];
 }
 @end
@@ -129,7 +134,33 @@ static NSString *vy_list_name(NSString *uri) {
     if (r.location != NSNotFound) s = [s substringFromIndex:r.location + 3];
     return [s hasSuffix:@"/"] ? [s substringToIndex:s.length - 1] : s;
 }
+- (NSString *)iconURL { return [self.url stringByAppendingString:@"CydiaIcon.png"]; }
 @end
+
+// Whether a package can install here: its "firmware (op version)" dependencies
+// hold for this Apple TV's firmware, and it doesn't need PreferenceLoader (the
+// iPhone's Settings app).  Repos often carry iPhone tweaks beside TV ones.
+static BOOL vy_fits_device(NSString *depends, NSString *firmware) {
+    for (NSString *raw in [depends componentsSeparatedByString:@","]) {
+        NSString *dep = [raw stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+        if ([dep rangeOfString:@"|"].location != NSNotFound) continue;          // alternatives: let apt decide
+        NSRange paren = [dep rangeOfString:@"("];
+        NSString *name = [(paren.location != NSNotFound ? [dep substringToIndex:paren.location] : dep)
+                          stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+        if ([name isEqualToString:@"preferenceloader"]) return NO;
+        if (![name isEqualToString:@"firmware"] || paren.location == NSNotFound || !firmware) continue;
+        NSString *cond = [[dep substringFromIndex:paren.location + 1] stringByTrimmingCharactersInSet:
+                          [NSCharacterSet characterSetWithCharactersInString:@" )"]];
+        NSArray *w = [[cond componentsSeparatedByString:@" "] filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"length > 0"]];
+        if (w.count != 2) continue;
+        int c = VYCompareVersions(firmware, w[1]);
+        NSString *op = w[0];
+        BOOL ok = [op isEqualToString:@">="] ? c >= 0 : [op isEqualToString:@"<="] ? c <= 0 : [op isEqualToString:@">>"] ? c > 0
+                : [op isEqualToString:@"<<"] ? c < 0 : [op isEqualToString:@"="] ? c == 0 : YES;
+        if (!ok) return NO;
+    }
+    return YES;
+}
 
 static BOOL vy_iphone_host(NSString *url) {
     for (NSString *h in @[@"apt.saurik.com", @"thebigboss.org", @"modmyi.com", @"zodttd.com"])
@@ -206,8 +237,13 @@ static BOOL vy_iphone_host(NSString *url) {
         }
     }
 
+    NSArray *status = vy_stanzas(VYPath(DPKG_STATUS));
+    NSString *firmware = nil;      // blackb0x's "firmware" package carries the iOS version
+    for (NSDictionary *f in status)
+        if ([f[@"Package"] isEqualToString:@"firmware"]) firmware = f[@"Version"];
+
     NSMutableArray *installed = [NSMutableArray array];
-    for (NSDictionary *f in vy_stanzas(VYPath(DPKG_STATUS))) {
+    for (NSDictionary *f in status) {
         NSString *ident = f[@"Package"];
         if (![f[@"Status"] hasSuffix:@" installed"] || !ident) continue;
         VYPackage *p = best[ident];
@@ -232,8 +268,10 @@ static BOOL vy_iphone_host(NSString *url) {
                                                               selector:@selector(localizedCaseInsensitiveCompare:)];
     _installed = [installed sortedArrayUsingDescriptors:@[byName]];
     _updates = [_installed filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"updatable == YES"]];
-    _available = [[best.allValues filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"installed == NO"]]
-                  sortedArrayUsingDescriptors:@[byName]];
+    NSMutableArray *available = [NSMutableArray array];
+    for (VYPackage *p in best.allValues)
+        if (!p.installed && vy_fits_device(p.depends, firmware)) [available addObject:p];
+    _available = [available sortedArrayUsingDescriptors:@[byName]];
     _sources = sources;
 }
 @end

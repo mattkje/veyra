@@ -38,10 +38,20 @@ NSString *VYSizeString(long long bytes);            // "1.2 MB"
 - (BOOL)handlesMenu;            // default NO: Menu pops this screen
 @end
 
+// A rounded app icon: the image at `url` once it has loaded, until then (or
+// when there is none) a coloured tile with the name's first letter.
+@interface VYIconView : UIView
+@property (nonatomic, strong) UIColor *tileColor;       // nil: picked from the name
+- (void)setName:(NSString *)name url:(NSString *)url;
+- (void)setName:(NSString *)name glyph:(NSString *)glyph;   // tile only, with this text
+@end
+
 // A vertical list of rows (title, subtitle, a detail on the right), scrolled to
 // keep the focused row in view.  Items are dictionaries with "title",
-// "subtitle", "detail" and anything else the screen needs.
+// "subtitle", "detail" and anything else the screen needs; with showsIcons,
+// also "icon" (a URL), or "glyph" and "tint" for a tile with that text.
 @interface VYList : UIView
+@property (nonatomic, assign) BOOL showsIcons;          // set before items
 @property (nonatomic, copy) NSArray *items;
 @property (nonatomic, assign) NSInteger index;
 @property (nonatomic, assign) BOOL active;          // draws the focus

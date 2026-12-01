@@ -10,7 +10,7 @@
 #
 # Requests (one per file):
 #   update                 apt-get update
-#   install PACKAGE        apt-get install PACKAGE
+#   install PACKAGE...     apt-get install PACKAGE... (up to 64: Update All)
 #   remove PACKAGE         apt-get remove PACKAGE
 #   add-source URL         add "deb URL ./" to $SOURCES, then update
 #   remove-source URL      drop it from $SOURCES, then update
@@ -44,6 +44,10 @@ valid_package() {
         ''|?|*[!a-z0-9+.-]*|[!a-z0-9]*) return 1 ;;
     esac
     [ ${#1} -le 128 ]
+}
+
+valid_packages() {
+    for p in "$@"; do valid_package "$p" || return 1; done
 }
 
 valid_url() {
@@ -90,25 +94,26 @@ remove() {
 }
 
 handle() {
-    op=$1 arg=$2 extra=$3
+    op=$1; shift
     rm -f "$LOG"
-    status "running $op${arg:+ $arg}"
+    status "running $op${*:+ $*}"
     code=2
-    if [ -n "$extra" ]; then
+    if [ "$op" = install ] && [ $# -ge 1 ] && [ $# -le 64 ] && valid_packages "$@"; then
+        apt -y --force-yes install "$@"; code=$?
+    elif [ $# -gt 1 ]; then
         echo "veyra-helper: refused request (too many words)" >> "$LOG"
-    elif [ "$op" = update ] && [ -z "$arg" ]; then
+    elif [ "$op" = update ] && [ $# -eq 0 ]; then
         apt update; code=$?
-    elif [ "$op" = install ] && valid_package "$arg"; then
-        apt -y --force-yes install "$arg"; code=$?
-    elif [ "$op" = remove ] && valid_package "$arg"; then
-        remove "$arg"; code=$?
-    elif { [ "$op" = add-source ] || [ "$op" = remove-source ]; } && valid_url "$arg"; then
+    elif [ "$op" = remove ] && valid_package "$1"; then
+        remove "$1"; code=$?
+    elif { [ "$op" = add-source ] || [ "$op" = remove-source ]; } && valid_url "$1"; then
+        arg=$1
         case $arg in */) ;; *) arg=$arg/ ;; esac      # apt wants the trailing slash
         if edit_sources "$arg" "${op%-source}"; then apt update; code=$?; else code=1; fi
     else
         echo "veyra-helper: refused request" >> "$LOG"
     fi
-    status "done $code $op${arg:+ $arg}"
+    status "done $code $op${*:+ $*}"
 }
 
 while :; do

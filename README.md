@@ -9,20 +9,24 @@ but not a way to use them from the couch. Veyra is that:
 
 - **Updates**, **Available** and **Installed** tabs for Apple TV packages
   (the thousands of iPhone-only packages in saurik's repo are left out, and so
-  are the system packages)
+  are the system packages and any package that needs a newer firmware or the
+  iPhone's Settings app)
+- Package icons, screenshots (shown full screen with Select) and What's New,
+  read from the repo's `Icon:` and Sileo depiction, like Sileo and Zebra do
 - Install, update and remove from a package's page, with apt's output live on
-  screen and a **Restart Main Menu** button when an app was added or removed
+  screen and a **Restart Main Menu** button when an app was added or removed;
+  **Update All** when more than one update is waiting
 - **Sources**: add an apt repo with an on-screen keyboard, or remove one
 - **Refresh** (or Play/Pause) runs `apt-get update`
 
 | | |
 |---|---|
-| ![Updates](docs/screenshots/updates.jpg) | ![Package](docs/screenshots/package.jpg) |
-| ![Installing](docs/screenshots/task.jpg) | ![Installed](docs/screenshots/installed.jpg) |
-| ![Sources](docs/screenshots/sources.jpg) | ![Add source](docs/screenshots/keyboard.jpg) |
+| ![Available](docs/screenshots/available.jpg) | ![Package](docs/screenshots/package.jpg) |
+| ![Screenshots](docs/screenshots/screenshots.jpg) | ![Installed](docs/screenshots/installed.jpg) |
+| ![Refreshing](docs/screenshots/task.jpg) | ![Sources](docs/screenshots/sources.jpg) |
 
-The screenshots are of Veyra's real UI code in the iOS Simulator, with demo
-package data (`make screenshots`).
+Captured on an Apple TV 3. `make screenshots` renders the same UI code in the
+iOS Simulator against demo package data.
 
 ## How it works
 
@@ -44,6 +48,10 @@ also remove other packages.
 
 Package data is read straight from apt's own files (the downloaded `Packages`
 lists and dpkg's status database), so browsing needs no root and no network.
+Icons (`Icon:`, and a repo's `CydiaIcon.png`) and Sileo depictions
+(`SileoDepiction:`, for screenshots and the newest changes) are fetched in the
+background and kept in `Caches/Veyra`. The Apple TV can't use modern HTTPS, so
+`https://` addresses are fetched as `http://`: serve them over both.
 
 ## Repos need plain HTTP
 
@@ -81,6 +89,11 @@ make sdk                                       # once: iPhoneOS 9.3 SDK stubs fr
 make deb                                       # build/repo/io.github.mattkje.veyra_<version>_iphoneos-arm.deb
 make publish REPO_DEST=myserver:/srv/atv-repo  # copy it there and re-index the repo
 ```
+
+On Linux, `./build.sh` builds the same .deb with the
+[iOSToolchain](https://github.com/L1ghtmann/llvm-project) and the iPhoneOS 9.3
+SDK under `~/.local/share/ios-toolchain` (`./build.sh deploy` also installs it
+over SSH). It packages the pre-rendered main menu icons in `resources/menu`.
 
 The version is `CFBundleVersion` in `Info.plist`. `make screenshots` runs the UI
 in the iOS Simulator against `tools/shots/demo`, with the real helper script and
